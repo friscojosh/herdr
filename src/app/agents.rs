@@ -87,6 +87,27 @@ impl App {
             })
     }
 
+    /// The seen half of [`Self::focus_agent_target`]: only the target's pane, with focus,
+    /// the active tab and the mode left as they are.
+    pub(super) fn mark_agent_target_seen(
+        &mut self,
+        target: &str,
+    ) -> Result<crate::api::schema::AgentInfo, TerminalTargetError> {
+        let resolved = self.resolve_agent_target(target)?;
+        if let Some(pane) = self
+            .state
+            .workspaces
+            .get_mut(resolved.ws_idx)
+            .and_then(|ws| ws.pane_state_mut(resolved.pane_id))
+        {
+            pane.seen = true;
+        }
+        self.agent_info(resolved.ws_idx, resolved.pane_id)
+            .ok_or_else(|| TerminalTargetError::NotFound {
+                target: target.to_string(),
+            })
+    }
+
     pub(super) fn rename_agent_target(
         &mut self,
         target: &str,

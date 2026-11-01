@@ -133,6 +133,10 @@ pub enum Method {
     AgentViewClear(AgentViewClearParams),
     #[serde(rename = "agent.focus")]
     AgentFocus(AgentTarget),
+    /// Marks the agent's pane seen, as focusing it does, without moving focus or changing layout:
+    /// for a client that showed the agent somewhere other than the server's focused pane.
+    #[serde(rename = "agent.mark_seen")]
+    AgentMarkSeen(AgentTarget),
     #[serde(rename = "agent.start")]
     AgentStart(AgentStartParams),
     #[serde(rename = "agent.prompt")]

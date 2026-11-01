@@ -5386,6 +5386,23 @@
           "type": "object"
         },
         {
+          "description": "Marks the agent's pane seen, as focusing it does, without moving focus or changing layout:\nfor a client that showed the agent somewhere other than the server's focused pane.",
+          "properties": {
+            "method": {
+              "const": "agent.mark_seen",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/AgentTarget"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
           "properties": {
             "method": {
               "const": "agent.start",

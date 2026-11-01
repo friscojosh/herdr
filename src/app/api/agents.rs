@@ -61,6 +61,15 @@ impl App {
         encode_success(id, ResponseResult::AgentInfo { agent })
     }
 
+    pub(super) fn handle_agent_mark_seen(&mut self, id: String, target: AgentTarget) -> String {
+        let agent = match self.mark_agent_target_seen(&target.target) {
+            Ok(agent) => agent,
+            Err(err) => return encode_error_body(id, self.agent_target_error_body(err)),
+        };
+
+        encode_success(id, ResponseResult::AgentInfo { agent })
+    }
+
     pub(super) fn handle_agent_rename(&mut self, id: String, params: AgentRenameParams) -> String {
         let agent = match self.rename_agent_target(&params.target, params.name) {
             Ok(agent) => agent,
@@ -755,6 +764,64 @@ mod tests {
         let error: crate::api::schema::ErrorResponse = serde_json::from_str(&response).unwrap();
         assert_eq!(error.error.code, "agent_not_ready");
         assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn agent_mark_seen_clears_done_without_moving_focus() {
+        let mut app = app_with_agent();
+        app.state.workspaces = vec![
+            Workspace::test_new("here"),
+            Workspace::test_new("elsewhere"),
+        ];
+        app.state.ensure_test_terminals();
+        app.state.active = Some(0);
+        app.state.selected = 0;
+        app.state.outer_terminal_focus = Some(false);
+
+        let pane_id = app.state.workspaces[1].tabs[0].root_pane;
+        let terminal_id = app.state.workspaces[1].tabs[0].panes[&pane_id]
+            .attached_terminal_id
+            .clone();
+        app.state
+            .terminals
+            .get_mut(&terminal_id)
+            .unwrap()
+            .set_detected_state(Some(Agent::Pi), AgentState::Idle);
+        app.state.workspaces[1].tabs[0]
+            .panes
+            .get_mut(&pane_id)
+            .unwrap()
+            .seen = false;
+        let target = app.public_pane_id(1, pane_id).unwrap();
+        let before = app.agent_info(1, pane_id).unwrap();
+        assert_eq!(before.agent_status, AgentStatus::Done);
+
+        let response = app.handle_agent_mark_seen("req".into(), AgentTarget { target });
+
+        let success: SuccessResponse = serde_json::from_str(&response).unwrap();
+        let ResponseResult::AgentInfo { agent } = success.result else {
+            panic!("expected agent info response");
+        };
+        assert_eq!(agent.agent_status, AgentStatus::Idle);
+        assert_eq!(
+            app.state.active,
+            Some(0),
+            "focus stays in the workspace it was in"
+        );
+        assert_eq!(app.state.selected, 0);
+    }
+
+    #[test]
+    fn agent_mark_seen_rejects_an_unknown_target() {
+        let mut app = app_with_agent();
+        let response = app.handle_agent_mark_seen(
+            "req".into(),
+            AgentTarget {
+                target: "nobody".into(),
+            },
+        );
+        let error: crate::api::schema::ErrorResponse = serde_json::from_str(&response).unwrap();
+        assert_eq!(error.id, "req");
     }
 
     #[test]
